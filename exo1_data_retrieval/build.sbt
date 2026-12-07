@@ -14,6 +14,12 @@ libraryDependencies += "org.apache.spark" %% "spark-sql" % "4.2.0"
 // https://mvnrepository.com/artifact/org.apache.spark/spark-hadoop-cloud
 libraryDependencies += "org.apache.spark" %% "spark-hadoop-cloud" % "4.2.0"
 
+// Tests unitaires (sbt test)
+libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.19" % Test
+
+// Avertissements du compilateur (code déprécié, fonctionnalités avancées, motifs non vérifiés)
+scalacOptions ++= Seq("-deprecation", "-feature", "-unchecked")
+
 // Refuse de démarrer si sbt ne tourne pas sous Java 17, seule version acceptée par le sujet et par Spark 4.2
 initialize := {
   initialize.value
