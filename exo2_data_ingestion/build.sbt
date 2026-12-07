@@ -14,6 +14,13 @@ libraryDependencies += "org.apache.spark" %% "spark-sql" % "4.2.0"
 // https://mvnrepository.com/artifact/org.apache.spark/spark-hadoop-cloud
 libraryDependencies += "org.apache.spark" %% "spark-hadoop-cloud" % "4.2.0"
 
+// Tests unitaires (sbt test). Une seule SparkSession à la fois, donc pas de suites en parallèle
+libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.19" % Test
+Test / parallelExecution := false
+
+// Avertissements du compilateur (code déprécié, fonctionnalités avancées, motifs non vérifiés)
+scalacOptions ++= Seq("-deprecation", "-feature", "-unchecked")
+
 // Refuse de démarrer si sbt ne tourne pas sous Java 17, seule version acceptée par le sujet et par Spark 4.2
 initialize := {
   initialize.value
@@ -25,5 +32,7 @@ initialize := {
 fork := true
 // Option de JVM demandée par le sujet (Projet p. 1) contre les IllegalAccessError de Spark
 javaOptions ++= Seq("--add-exports=java.base/sun.nio.ch=ALL-UNNAMED")
+// Mémoire de la JVM du job. Spark tourne en local, le driver fait donc aussi le travail des executors.
+javaOptions += "-Xmx4g"
 // Affiche la sortie du programme telle quelle, sans que sbt marque les logs de Spark en [error]
 outputStrategy := Some(StdoutOutput)
