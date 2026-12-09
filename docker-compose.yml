@@ -69,9 +69,49 @@ services:
     networks:
       - spark-net
 
+  # Data Warehouse de l'Ex 3 (PostgreSQL 17). Au premier démarrage, quand le volume pg-data est vide, les scripts de
+  # /docker-entrypoint-initdb.d/ créent le modèle en flocon puis insèrent les données de référence.
+  postgres:
+    image: postgres:17-alpine
+    container_name: postgres
+    hostname: postgres
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-nyc_dw}
+      - POSTGRES_USER=${POSTGRES_USER:-nyc}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-nyc}
+    # Réglages pour charger et agréger des dizaines de millions de lignes
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - work_mem=64MB
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - max_wal_size=2GB
+      - -c
+      - effective_cache_size=3GB
+    # Mémoire partagée des requêtes parallèles (les 64 Mo de Docker ne suffisent pas)
+    shm_size: 1g
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./exo3_sql_olap/creation.sql:/docker-entrypoint-initdb.d/01_creation.sql:ro
+      - ./exo3_sql_olap/insertion.sql:/docker-entrypoint-initdb.d/02_insertion.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - spark-net
+
 networks:
   spark-net:
     driver: bridge
 
 volumes:
   rustfs-data:
+  pg-data:
