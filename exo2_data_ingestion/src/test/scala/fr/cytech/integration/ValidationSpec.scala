@@ -59,6 +59,8 @@ class ValidationSpec extends AnyFlatSpec with Matchers with SparkTestSession {
     val pickup = LocalDateTime.of(2026, 10, 15, 8, 0)
     reasonsOf(Trip(tpep_dropoff_datetime = Some(pickup))) shouldBe Seq("duree_negative_ou_nulle")
     reasonsOf(Trip(tpep_dropoff_datetime = Some(pickup.minusMinutes(5)))) shouldBe Seq("duree_negative_ou_nulle")
+    // moins d'une seconde, soit 0 en secondes entières, comme dans la contrainte CHECK de fact_trip
+    reasonsOf(Trip(tpep_dropoff_datetime = Some(pickup.plusNanos(500000000L)))) shouldBe Seq("duree_negative_ou_nulle")
   }
 
   it should "rejeter une course de plus de 6 heures" in {

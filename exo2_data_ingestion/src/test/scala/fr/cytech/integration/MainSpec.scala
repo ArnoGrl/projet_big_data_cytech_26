@@ -12,22 +12,38 @@ class MainSpec extends AnyFlatSpec with Matchers {
 
   private def ym(text: String): YearMonth = YearMonth.parse(text)
 
+  private def config(env: (String, String)*): JobConfig = JobConfig.fromEnv(env.toMap).toOption.get
+
   "JobConfig" should "prendre les valeurs de la stack locale quand rien n'est défini" in {
-    val config = JobConfig.fromEnv(Map.empty)
-    config.sparkMaster shouldBe "local[*]"
-    config.s3Endpoint shouldBe "http://localhost:9000"
-    config.bucket shouldBe "nyc-datalake"
+    val defaults = config()
+    defaults.sparkMaster shouldBe "local[*]"
+    defaults.s3Endpoint shouldBe "http://localhost:9000"
+    defaults.bucket shouldBe "nyc-datalake"
+    defaults.jdbcUrl shouldBe "jdbc:postgresql://localhost:5432/nyc_dw?reWriteBatchedInserts=true"
+    defaults.jdbcWritePartitions shouldBe 8
   }
 
   it should "construire les adresses des trois zones du Data Lake" in {
-    val config = JobConfig.fromEnv(Map("S3_CLEAN_PREFIX" -> "/propre/"))
-    config.rawUri(ym("2026-10")) shouldBe "s3a://nyc-datalake/nyc_raw/yellow_tripdata_2026-10.parquet"
-    config.cleanUri(ym("2026-01")) shouldBe "s3a://nyc-datalake/propre/year=2026/month=1"
-    config.rejectedUri(ym("2025-11")) shouldBe "s3a://nyc-datalake/nyc_rejected/year=2025/month=11"
+    val custom = config("S3_CLEAN_PREFIX" -> "/propre/")
+    custom.rawUri(ym("2026-10")) shouldBe "s3a://nyc-datalake/nyc_raw/yellow_tripdata_2026-10.parquet"
+    custom.cleanUri(ym("2026-01")) shouldBe "s3a://nyc-datalake/propre/year=2026/month=1"
+    custom.rejectedUri(ym("2025-11")) shouldBe "s3a://nyc-datalake/nyc_rejected/year=2025/month=11"
   }
 
-  it should "ne jamais afficher la clé secrète dans les logs" in {
-    JobConfig.fromEnv(Map("S3_SECRET_KEY" -> "tres-secret")).describe should not include "tres-secret"
+  it should "lire l'adresse du Data Warehouse dans l'environnement" in {
+    config("POSTGRES_HOST" -> "postgres", "POSTGRES_PORT" -> "5433", "POSTGRES_DB" -> "dw").jdbcUrl shouldBe
+      "jdbc:postgresql://postgres:5433/dw?reWriteBatchedInserts=true"
+  }
+
+  it should "refuser un port ou un parallélisme qui n'est pas un entier positif" in {
+    JobConfig.fromEnv(Map("POSTGRES_PORT" -> "cinq")).isLeft shouldBe true
+    JobConfig.fromEnv(Map("JDBC_WRITE_PARTITIONS" -> "0")).isLeft shouldBe true
+  }
+
+  it should "ne jamais afficher de secret dans les logs" in {
+    val described = config("S3_SECRET_KEY" -> "tres-secret", "POSTGRES_PASSWORD" -> "mot-de-passe").describe
+    described should not include "tres-secret"
+    described should not include "mot-de-passe"
   }
 
   it should "retrouver le mois d'un fichier brut d'après son nom" in {
@@ -36,8 +52,9 @@ class MainSpec extends AnyFlatSpec with Matchers {
     JobConfig.monthOfRawFile("yellow_tripdata_2026-10.parquet.part") shouldBe None
   }
 
-  "CliOptions.parse" should "traiter par défaut le mois le plus récent (liste vide)" in {
+  "CliOptions.parse" should "traiter par défaut le mois le plus récent, avec les deux branches" in {
     CliOptions.parse(Nil, current) shouldBe Right(CliOptions())
+    CliOptions().skipWarehouse shouldBe false
   }
 
   it should "lire des mois et des plages, triés et sans doublon" in {
@@ -45,8 +62,9 @@ class MainSpec extends AnyFlatSpec with Matchers {
       Right(CliOptions(months = Seq(ym("2026-08"), ym("2026-09"), ym("2026-10"))))
   }
 
-  it should "lire --all, mais refuser --all avec une liste de mois" in {
-    CliOptions.parse(Seq("--all"), current) shouldBe Right(CliOptions(all = true))
+  it should "lire --all et --skip-warehouse, mais refuser --all avec une liste de mois" in {
+    CliOptions.parse(Seq("--all", "--skip-warehouse"), current) shouldBe
+      Right(CliOptions(all = true, skipWarehouse = true))
     CliOptions.parse(Seq("--all", "2026-10"), current).isLeft shouldBe true
   }
 

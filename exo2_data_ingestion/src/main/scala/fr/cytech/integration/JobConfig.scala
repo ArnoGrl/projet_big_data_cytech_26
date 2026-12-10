@@ -14,7 +14,13 @@ final case class JobConfig(
     bucket: String,
     rawPrefix: String,
     cleanPrefix: String,
-    rejectedPrefix: String
+    rejectedPrefix: String,
+    postgresHost: String,
+    postgresPort: Int,
+    postgresDb: String,
+    postgresUser: String,
+    postgresPassword: String,
+    jdbcWritePartitions: Int
 ) {
 
   /** Fichier brut d'un mois, déposé par l'Ex 1. */
@@ -27,6 +33,9 @@ final case class JobConfig(
 
   /** Lignes rejetées du mois, avec le motif du rejet. */
   def rejectedUri(month: YearMonth): String = s"s3a://$bucket/$rejectedPrefix/${JobConfig.partition(month)}"
+
+  /** Branche 2, adresse JDBC du Data Warehouse. reWriteBatchedInserts regroupe les INSERT d'un lot en un seul. */
+  def jdbcUrl: String = s"jdbc:postgresql://$postgresHost:$postgresPort/$postgresDb?reWriteBatchedInserts=true"
 
   /** Réglages S3A pour RustFS (préfixés par « spark.hadoop. » dans la configuration de Spark). */
   def s3aOptions: Map[String, String] = Map(
@@ -42,7 +51,7 @@ final case class JobConfig(
   /** Description pour les logs, sans secret. */
   def describe: String =
     s"master=$sparkMaster, endpoint=$s3Endpoint, bucket=$bucket, brut=$rawPrefix, propre=$cleanPrefix, " +
-      s"rejets=$rejectedPrefix"
+      s"rejets=$rejectedPrefix, entrepôt=$postgresUser@$postgresHost:$postgresPort/$postgresDb"
 }
 
 object JobConfig {
@@ -55,13 +64,25 @@ object JobConfig {
     "S3_BUCKET" -> "nyc-datalake",
     "S3_RAW_PREFIX" -> "nyc_raw",
     "S3_CLEAN_PREFIX" -> "nyc_clean",
-    "S3_REJECTED_PREFIX" -> "nyc_rejected"
+    "S3_REJECTED_PREFIX" -> "nyc_rejected",
+    "POSTGRES_HOST" -> "localhost",
+    "POSTGRES_PORT" -> "5432",
+    "POSTGRES_DB" -> "nyc_dw",
+    "POSTGRES_USER" -> "nyc",
+    "POSTGRES_PASSWORD" -> "nyc",
+    "JDBC_WRITE_PARTITIONS" -> "8"
   )
 
-  def fromEnv(env: Map[String, String] = sys.env): JobConfig = {
+  def fromEnv(env: Map[String, String] = sys.env): Either[String, JobConfig] = {
     def value(name: String): String = env.get(name).map(_.trim).filter(_.nonEmpty).getOrElse(Defaults(name))
     def prefix(name: String): String = value(name).stripPrefix("/").stripSuffix("/")
-    JobConfig(
+    def positiveInt(name: String): Either[String, Int] =
+      value(name).toIntOption.filter(_ > 0).toRight(s"$name doit être un entier positif (reçu « ${value(name)} »)")
+
+    for {
+      port <- positiveInt("POSTGRES_PORT")
+      writePartitions <- positiveInt("JDBC_WRITE_PARTITIONS")
+    } yield JobConfig(
       sparkMaster = value("SPARK_MASTER"),
       s3Endpoint = value("S3_ENDPOINT"),
       s3AccessKey = value("S3_ACCESS_KEY"),
@@ -69,7 +90,13 @@ object JobConfig {
       bucket = value("S3_BUCKET"),
       rawPrefix = prefix("S3_RAW_PREFIX"),
       cleanPrefix = prefix("S3_CLEAN_PREFIX"),
-      rejectedPrefix = prefix("S3_REJECTED_PREFIX")
+      rejectedPrefix = prefix("S3_REJECTED_PREFIX"),
+      postgresHost = value("POSTGRES_HOST"),
+      postgresPort = port,
+      postgresDb = value("POSTGRES_DB"),
+      postgresUser = value("POSTGRES_USER"),
+      postgresPassword = value("POSTGRES_PASSWORD"),
+      jdbcWritePartitions = writePartitions
     )
   }
 
