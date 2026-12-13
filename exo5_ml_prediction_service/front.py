@@ -171,8 +171,8 @@ def main():
         test_month = month_name(model.metadata["test_month"])
         st.caption(f"Erreur typique (RMSE) sur {test_month}, un mois jamais "
                    f"vu à l'entraînement : {dollars(scores['rmse'])}. Le prix "
-                   "comprend le pourboire, enregistré seulement quand il "
-                   "est payé par carte.")
+                   "comprend le pourboire enregistré, presque toujours "
+                   "absent pour un paiement en espèces.")
 
 
 if __name__ == "__main__":

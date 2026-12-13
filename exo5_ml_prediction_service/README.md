@@ -65,7 +65,7 @@ périmètre). Les 4,1 millions de courses du mois de test sont toutes évaluées
 | `passenger_count` | nombre de passagers | supplément éventuel ; absent pour les courses Flex Fare |
 | `PULocationID`, `DOLocationID`, `route` | zones de départ et d'arrivée, et le couple des deux | aéroports, péages, zone de congestion de Manhattan |
 | `pickup_borough`, `dropoff_borough`, `pickup_service_zone`, `dropoff_service_zone` | table des zones de la TLC (`references/taxi_zone_lookup.csv`) | regroupe les zones rares |
-| `VendorID`, `RatecodeID`, `payment_type` | catégories du contrat de la TLC | forfait JFK, Newark ; pourboire enregistré seulement par carte |
+| `VendorID`, `RatecodeID`, `payment_type` | catégories du contrat de la TLC | forfait JFK, Newark ; pourboire presque toujours absent pour les espèces |
 
 **Exclues, pour éviter la fuite de la réponse** : toutes les composantes du prix (`fare_amount`, `extra`, `mta_tax`,
 `tip_amount`, `tolls_amount`, les suppléments et les taxes), l'heure de dépose et la durée. Leur somme *est* le prix :
@@ -76,7 +76,8 @@ Deux variables demandent une précaution :
 
 - la **distance** est mesurée à l'arrivée ; en production, on la remplacerait par celle d'un calcul d'itinéraire ;
 - le **mode de paiement** est connu au moment de payer : pour une estimation avant la course, il faut le demander au
-  client. Il compte, car le pourboire n'est enregistré dans `total_amount` que pour un paiement par carte.
+  client. Il compte, car `total_amount` comprend le pourboire enregistré : en octobre 2026, 91 % des courses payées
+  par carte en ont un, contre 0,02 % de celles payées en espèces.
 
 ### 4. Le modèle
 
@@ -131,10 +132,10 @@ ont la même valeur, la mélanger ne change rien.
   passagers. Le modèle en sait moins, d'où un RMSE de 9,33 $.
 - **Nassau ou Westchester, prix négocié** : prix fixés hors compteur, que rien dans les données ne permet de deviner.
   Ces courses font 0,7 % du mois mais une bonne part de l'erreur quadratique.
-- **Pourboires en espèces** : absents de `total_amount`, alors que ceux par carte y sont. Le mode de paiement
-  compense en partie.
-- **Le modèle vieillit** : les prix montent au fil des mois (28,5 $ de moyenne en novembre 2025, 32,4 $ en octobre
-  2026). Il faut le ré-entraîner chaque mois, une tâche pour l'orchestration de l'Ex 6.
+- **Pourboires en espèces** : presque jamais enregistrés (0,02 % des courses payées en espèces en octobre 2026),
+  alors que ceux par carte le sont. Le mode de paiement compense en partie.
+- **Le modèle vieillit** : les prix montent au fil des mois (28,5 $ de moyenne en novembre 2025, 32,2 $ en octobre
+  2026). Il faut le ré-entraîner chaque mois ; le DAG de l'Ex 6 ne le fait pas encore.
 
 ## Qualité du code
 
