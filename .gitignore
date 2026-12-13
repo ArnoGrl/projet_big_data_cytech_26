@@ -32,6 +32,11 @@ data/**
 !data/**/.gitkeep
 *.parquet
 
+# --- Ex 5, modèle entraîné, recréé par train.py (plusieurs Mo)
+exo5_ml_prediction_service/models/*.joblib
+# Métriques d'un essai (How to Test du README). models/metrics.json reste celui du rapport.
+exo5_ml_prediction_service/models/metrics_essai.json
+
 # --- Secrets (mots de passe, clés d'accès). Le dépôt est public !
 .env
 .env.*
