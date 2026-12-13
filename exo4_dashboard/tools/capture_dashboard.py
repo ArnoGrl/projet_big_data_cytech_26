@@ -28,6 +28,16 @@ MAIN_HEIGHT = """() => {
   return main ? main.scrollHeight : document.body.scrollHeight;
 }"""
 
+CONTENT_BOX = """(withHeader) => {
+  const block = document.querySelector('[data-testid="stMainBlockContainer"]')
+    .firstElementChild.getBoundingClientRect();
+  const tabs = document.querySelector('[role="tablist"]')
+    .getBoundingClientRect();
+  const top = withHeader ? block.top : tabs.top;
+  return {x: block.left - 16, y: top - 16, width: block.width + 32,
+          height: block.bottom - top + 32};
+}"""
+
 
 def wait_until_idle(page):
     """Attend que Streamlit ait fini d'exécuter le script et de dessiner."""
@@ -37,14 +47,20 @@ def wait_until_idle(page):
     page.wait_for_timeout(1500)
 
 
-def full_capture(page, path):
-    """Agrandit la fenêtre à la hauteur du contenu, puis capture."""
+def full_capture(page, path, with_header):
+    """Agrandit la fenêtre à la hauteur du contenu, puis capture le contenu.
+
+    Les marges blanches sont coupées. Le titre, la période et les
+    indicateurs, identiques dans tous les onglets, ne sont gardés que si
+    ``with_header`` est vrai ; sinon la capture commence aux onglets.
+    """
     height = page.evaluate(MAIN_HEIGHT)
     page.set_viewport_size({"width": WIDTH, "height": int(height) + 40})
     page.wait_for_timeout(1200)
-    page.screenshot(path=str(path), full_page=True)
+    clip = page.evaluate(CONTENT_BOX, with_header)
+    page.screenshot(path=str(path), clip=clip)
     page.set_viewport_size({"width": WIDTH, "height": 900})
-    print(f"{path.name} : {WIDTH} x {int(height) + 40}")
+    print(f"{path.name} : {int(clip['width'])} x {int(clip['height'])}")
 
 
 def main():
@@ -66,7 +82,8 @@ def main():
             exceptions = page.locator('[data-testid="stException"]').count()
             if exceptions:
                 errors.append(f"{tab} : {exceptions} exception(s) Streamlit")
-            full_capture(page, OUT / file_name)
+            full_capture(page, OUT / file_name,
+                         with_header=tab == TABS[0][0])
 
         # Survol de la courbe des courses par jour, avec le réticule et
         # l'info-bulle
