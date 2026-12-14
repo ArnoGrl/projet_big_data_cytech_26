@@ -108,6 +108,71 @@ services:
     networks:
       - spark-net
 
+  # Ex 6 (option). Airflow enchaîne l'Ex 1 puis l'Ex 2. Ce service du profil « airflow » ne démarre qu'avec
+  #   docker compose --profile airflow up -d --build
+  # L'image (exo6_orchestration/Dockerfile) compile les deux jobs Spark à la construction.
+  # Le mode standalone (un conteneur, base SQLite) convient à un usage local, pas à la production.
+  airflow:
+    profiles: ["airflow"]
+    build:
+      context: .
+      dockerfile: exo6_orchestration/Dockerfile
+    image: nyc-taxi-airflow:3.4.1
+    container_name: airflow
+    hostname: airflow
+    command: standalone
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8090:8090"   # interface web
+    environment:
+      - AIRFLOW__API__PORT=8090
+      - AIRFLOW__API__BASE_URL=http://localhost:8090
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      # Le DAG lance ses tâches une à une, deux processus d'exécution suffisent (32 par défaut)
+      - AIRFLOW__CORE__PARALLELISM=2
+      # Pas de compte, tout visiteur est administrateur. Ça reste acceptable parce que le port n'écoute qu'en local
+      # (BIND_ADDRESS à 127.0.0.1 par défaut).
+      - AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS=True
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////opt/airflow/state/airflow.db
+      - AIRFLOW__LOGGING__BASE_LOG_FOLDER=/opt/airflow/state/logs
+      # Connexion « nyc_dw » au Data Warehouse, utilisée par la tâche bilan
+      - AIRFLOW_CONN_NYC_DW=postgresql://${POSTGRES_USER:-nyc}:${POSTGRES_PASSWORD:-nyc}@postgres:5432/${POSTGRES_DB:-nyc_dw}
+      # Variables lues par les jobs des Ex 1 et 2 (voir .env.example). Dans le réseau Docker, les hôtes sont rustfs et
+      # postgres.
+      - S3_ENDPOINT=http://rustfs:9000
+      - S3_ACCESS_KEY=${S3_ACCESS_KEY:-rustfsadmin}
+      - S3_SECRET_KEY=${S3_SECRET_KEY:-rustfsadmin}
+      - S3_BUCKET=${S3_BUCKET:-nyc-datalake}
+      - S3_RAW_PREFIX=${S3_RAW_PREFIX:-nyc_raw}
+      - S3_CLEAN_PREFIX=${S3_CLEAN_PREFIX:-nyc_clean}
+      - S3_REJECTED_PREFIX=${S3_REJECTED_PREFIX:-nyc_rejected}
+      - NYC_TLC_BASE_URL=${NYC_TLC_BASE_URL:-https://d37ci6vzurychx.cloudfront.net/trip-data}
+      - DATA_RAW_DIR=/tmp/data/raw
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=${POSTGRES_DB:-nyc_dw}
+      - POSTGRES_USER=${POSTGRES_USER:-nyc}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-nyc}
+      - JDBC_WRITE_PARTITIONS=${JDBC_WRITE_PARTITIONS:-8}
+      - SPARK_MASTER=local[*]
+      # Mémoire de la JVM d'un job, comme javaOptions dans build.sbt
+      - JOB_JAVA_OPTS=${JOB_JAVA_OPTS:--Xmx4g}
+    volumes:
+      - ./exo6_orchestration/dags:/opt/airflow/dags:ro
+      - ./exo6_orchestration/tests:/opt/airflow/tests:ro
+      - airflow-state:/opt/airflow/state
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/api/v2/monitor/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rustfs:
+        condition: service_started
+    networks:
+      - spark-net
+
 networks:
   spark-net:
     driver: bridge
@@ -115,3 +180,4 @@ networks:
 volumes:
   rustfs-data:
   pg-data:
+  airflow-state:
