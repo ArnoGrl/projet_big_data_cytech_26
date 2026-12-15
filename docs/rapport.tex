@@ -120,7 +120,8 @@
 Nous avons construit une chaîne de données complète sur les courses des taxis jaunes de New York, que la Taxi \&
 Limousine Commission (TLC) publie chaque mois en fichiers Parquet. Les fichiers arrivent dans un Data Lake (RustFS),
 puis un job Spark les nettoie. Les courses propres partent ensuite d'un côté vers un Data Warehouse PostgreSQL, qui
-alimente un tableau de bord, et de l'autre vers un modèle qui prédit le prix d'une course.
+alimente un tableau de bord, et de l'autre vers un modèle qui prédit le prix d'une course. Airflow enchaîne la
+collecte et l'ingestion chaque mois.
 
 \begin{figure}[H]
     \centering
@@ -148,12 +149,14 @@ le dernier mois publié.
   & indicateurs et 5 onglets, réponses en moins d'une seconde \\
 5. Machine learning & gradient boosting (scikit-learn), scripts Python
   & RMSE de 6,94 \$ sur octobre 2026 (objectif : $<$ 10) \\
+6. Orchestration (option) & DAG Airflow : Ex 1, Ex 2, puis bilan du chargement
+  & un mois traité en 1 min 14 s, bilan vérifié \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 Côté outils : Docker Compose (RustFS, PostgreSQL 17 et le cluster Spark du template), Java 17 Temurin, Scala 2.13.18
-avec sbt 1.12.11, Spark 4.2.0, et Python 3.12 géré par uv.
+avec sbt 1.12.11, Spark 4.2.0, Python 3.12 géré par uv, et Airflow 3.4.1 pour l'Ex 6.
 
 Avant le rendu, nous avons rejoué le parcours de test sur deux mois de données, depuis un clone neuf du dépôt et avec
 des volumes Docker vides. Entre \code{docker compose up -d} et la prédiction de l'Ex 5, il s'est écoulé 3 min 20 s,
@@ -457,7 +460,47 @@ d'estimer le prix d'une course saisie dans un formulaire :
 \capture{images/ex5_front.png}{0.6}{Front-end Streamlit de l'Ex 5}{fig:front}
 
 % ---------------------------------------------------------------
-% 7. Autres choix
+% 7. Ex 6
+% ---------------------------------------------------------------
+\section{Ex 6 (option) : orchestration avec Airflow}
+\label{sec:airflow}
+
+Nous avons pris Airflow plutôt qu'Argo Workflows, qui suppose Kubernetes : notre stack tourne sous Docker Compose, et
+Airflow s'y ajoute avec un seul service (profil \code{airflow} de \code{docker-compose.yml}, interface sur le port
+8090).
+
+Le DAG \code{nyc_taxi_integration} s'exécute le 1\textsuperscript{er} de chaque mois et enchaîne trois tâches :
+
+\begin{enumerate}
+    \item \code{ex1_collecte} lance le job de l'Ex 1, qui envoie le dernier mois publié directement dans RustFS ;
+    \item \code{ex2_ingestion} lance celui de l'Ex 2 : validation, Parquet propre dans RustFS, chargement dans
+          PostgreSQL ;
+    \item \code{bilan} relit le chargement dans \code{etl_load_log} et fait échouer l'exécution si un mois a moins de
+          lignes chargées que de courses valides. Il ne regarde que les chargements faits depuis le lancement de
+          l'Ex 2, dont l'heure lui arrive par XCom ; relancé seul, il relit donc le même chargement.
+\end{enumerate}
+
+Un paramètre \code{mois} force un mois ou une plage. Comme sa valeur finit dans une commande shell, un motif refuse
+toute autre valeur. En cas d'échec, les jobs réessaient deux fois, et les relancer ne pose pas de problème : l'Ex 1
+ne renvoie pas un fichier déjà présent, et l'Ex 2 remplace le mois sans doublon.
+
+L'image Docker compile les deux jobs avec sbt, puis les installe avec Java 17 dans l'image d'Airflow 3.4.1. Chaque
+tâche lance son job comme le ferait \code{sbt run}, avec Spark en \code{local[*]} dans le conteneur. Airflow tourne en
+mode \textit{standalone}, avec un seul conteneur et une base SQLite : environ 1 Go au repos, mais ce mode est réservé
+à un usage local. 23 tests vérifient le DAG, son paramètre, le bilan et le contenu de l'image.
+
+Une exécution déclenchée à la main sur octobre 2026 a duré 1 min 14 s : 4,9 s pour l'Ex 1 (le fichier était déjà
+dans RustFS), 1 min 7 s pour l'Ex 2 et 0,1 s pour le bilan, qui retrouve les 4\,293\,891 courses valides dans
+PostgreSQL.
+
+\capture{images/ex6_run.png}{1}{Exécution du DAG déclenchée avec mois = 2026-10 : les trois tâches réussies et leur
+durée}{fig:run}
+
+\capture{images/ex6_bilan.png}{1}{Journal de la tâche bilan : la requête sur etl\_load\_log et le bilan du
+mois}{fig:bilan}
+
+% ---------------------------------------------------------------
+% 8. Autres choix
 % ---------------------------------------------------------------
 \Needspace{12\baselineskip}
 \section{Autres choix techniques}
@@ -473,7 +516,7 @@ Langage de l'Ex 1 & Scala, comme l'Ex 2 \\
 Data Lake & bucket \code{nyc-datalake}, avec les dossiers \code{nyc_raw/}, \code{nyc_clean/} et
   \code{nyc_rejected/} \\
 Base de données & PostgreSQL 17 \\
-Exécution de Spark & \code{local[*]} par défaut, réglable par \code{SPARK_MASTER} \\
+Exécution de Spark & \code{local[*]} ; l'Ex 2 accepte un autre master (\code{SPARK_MASTER}) \\
 Java & Java 17 : Spark 4.2.0 ne fonctionne pas avec une version plus ancienne \\
 Scala & 2.13.18, la version avec laquelle Spark 4.2.0 est compilé ; sbt 1.12 refuse la 2.13.17 du template \\
 \bottomrule
@@ -481,7 +524,7 @@ Scala & 2.13.18, la version avec laquelle Spark 4.2.0 est compilé ; sbt 1.12 re
 \end{table}
 
 % ---------------------------------------------------------------
-% 8. Organisation du dépôt
+% 9. Organisation du dépôt
 % ---------------------------------------------------------------
 \Needspace{12\baselineskip}
 \section{Organisation du dépôt}
@@ -501,6 +544,7 @@ dossier par exercice.
 \code{exo4_dashboard/} & Ex 4 : tableau de bord Streamlit (projet uv) \\
 \code{exo5_ml_prediction_service/} & Ex 5 : \code{train.py}, \code{predict.py} et le front-end Streamlit (projet
   uv) \\
+\code{exo6_orchestration/} & Ex 6 : DAG Airflow et image Docker \\
 \code{references/} & table des zones de la TLC \\
 \code{docs/} & ce rapport et ses images \\
 \code{docker-compose.yml} & l'infrastructure locale : RustFS, PostgreSQL et le cluster Spark \\
@@ -513,16 +557,17 @@ le disque local, dans \code{data/raw/} ; tout le reste vit dans RustFS. Nous n'a
 avons exploré les données directement dans le tableau de bord.
 
 % ---------------------------------------------------------------
-% 9. Limites
+% 10. Limites
 % ---------------------------------------------------------------
 \section{Limites}
 
 \begin{itemize}
-    \item Spark tourne en local (\code{local[*]}, dans la JVM de sbt). Le cluster Spark du template démarre, mais
-          nous ne lui soumettons pas les jobs.
-    \item Le modèle vieillit : le prix moyen passe de 28,5 \$ en novembre 2025 à 32,4 \$ en octobre 2026. Il faut le
-          ré-entraîner chaque mois, comme rejouer les Ex 1 et 2 : c'est le rôle d'un orchestrateur (Ex 6, en option).
-    \item L'année occupe 6,9 Go dans PostgreSQL. Pour un essai, deux mois suffisent, et l'Ex 5 atteint alors un RMSE
+    \item Spark tourne en local (\code{local[*]}, dans la JVM de sbt, ou dans le conteneur d'Airflow pour l'Ex 6).
+          Le cluster Spark du template démarre, mais nous ne lui soumettons pas les jobs.
+    \item Le modèle vieillit : le prix moyen passe de 28,5 \$ en novembre 2025 à 32,2 \$ en octobre 2026. Il faut le
+          ré-entraîner chaque mois, et le DAG de l'Ex 6 rejoue les Ex 1 et 2, mais pas encore l'entraînement de
+          l'Ex 5.
+    \item L'année occupe 7,2 Go dans PostgreSQL. Pour un essai, deux mois suffisent, et l'Ex 5 atteint alors un RMSE
           de 7,17 \$ en apprenant sur un seul mois.
     \item Les seuils de validation restent des choix : un autre seuil de durée ou de vitesse changerait quelques
           milliers de rejets par mois.

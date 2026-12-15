@@ -19,6 +19,8 @@ flowchart LR
     VAL -->|"branche 2 · transformations"| DW[("PostgreSQL · Data Warehouse<br/>modèle en flocon de l'Ex 3")]
     DW -->|"Ex 4"| DASH["Tableau de bord<br/>Streamlit"]
     CLEAN -->|"Ex 5"| ML["Modèle de prix<br/>scikit-learn"]
+    AF(["Airflow · Ex 6 (option)<br/>DAG mensuel"]) -.->|"lance l'Ex 1"| RAW
+    AF -.->|"puis l'Ex 2"| VAL
 ```
 
 | Exercice | Dossier | Technologies | Résultat sur l'année 2025-11 → 2026-10 |
@@ -28,6 +30,7 @@ flowchart LR
 | 3. Data Warehouse | [`exo3_sql_olap`](exo3_sql_olap) | PostgreSQL 17, SQL | modèle en flocon, faits partitionnés par mois |
 | 4. Visualisation | [`exo4_dashboard`](exo4_dashboard) | Python 3.12, uv, Streamlit | tableau de bord connecté à PostgreSQL |
 | 5. Machine learning | [`exo5_ml_prediction_service`](exo5_ml_prediction_service) | Python 3.12, uv, scikit-learn | RMSE 6,94 $ sur octobre 2026 (objectif < 10) |
+| 6. Orchestration (option) | [`exo6_orchestration`](exo6_orchestration) | Airflow 3.4, Docker | DAG mensuel : Ex 1, Ex 2, puis bilan du chargement |
 
 Chaque dossier a son README : ce qu'il fait, comment le lancer, comment il est testé.
 
@@ -38,6 +41,7 @@ Services de `docker-compose.yml` :
 | `rustfs` | Data Lake, stockage objet compatible S3 | API `http://localhost:9000`, console `http://localhost:9001/rustfs/console/` (`rustfsadmin` / `rustfsadmin`) |
 | `postgres` | Data Warehouse ; les scripts de l'Ex 3 créent les tables au premier démarrage | `localhost:5432`, base `nyc_dw` (`nyc` / `nyc`) |
 | `spark-master`, `spark-worker-1`, `spark-worker-2` | cluster Spark du template | interface `http://localhost:8080` |
+| `airflow` (profil `airflow`, Ex 6) | orchestration ; ne démarre qu'avec `--profile airflow` | interface `http://localhost:8090` |
 
 Les jobs Spark des Ex 1 et 2 tournent en `local[*]`, dans la JVM lancée par sbt ; l'Ex 2 accepte un autre master
 (variable `SPARK_MASTER`). Les identifiants sont des valeurs de développement, identiques à celles du template : les
@@ -135,6 +139,13 @@ docker compose exec postgres psql -U nyc -d nyc_dw -c \
 (cd exo5_ml_prediction_service && uv run pytest && uv run flake8 \
   && uv run python train.py --metrics models/metrics_essai.json \
   && uv run python predict.py --month 2026-10 --limit 100000)
+
+# 6. (option) Airflow : construction de l'image, tests du DAG, puis un mois lancé par le scheduler
+docker compose --profile airflow up -d --build --wait     # attend qu'Airflow réponde
+docker compose exec airflow pytest /opt/airflow/tests
+docker compose exec airflow airflow dags trigger nyc_taxi_integration --conf '{"mois": "2026-10"}'
+docker compose exec airflow airflow dags unpause nyc_taxi_integration     # lance ce run et la dernière échéance
+docker compose exec airflow airflow dags list-runs nyc_taxi_integration   # ou http://localhost:8090
 ```
 
 Puis, dans un autre terminal, les interfaces : `cd exo4_dashboard && uv run streamlit run app.py` pour le tableau
@@ -170,7 +181,8 @@ versionné.
 ├── exo2_data_ingestion/        Ex 2 : validation et deux branches (sbt)
 ├── exo3_sql_olap/              Ex 3 : creation.sql, insertion.sql
 ├── exo4_dashboard/             Ex 4 : tableau de bord (uv)
-└── exo5_ml_prediction_service/ Ex 5 : train.py, predict.py, front.py (uv)
+├── exo5_ml_prediction_service/ Ex 5 : train.py, predict.py, front.py (uv)
+└── exo6_orchestration/        Ex 6 (option) : DAG Airflow et image Docker
 ```
 
 Les noms de dossiers sont ceux du template ; l'annexe du sujet (Projet p. 4) en propose d'autres
