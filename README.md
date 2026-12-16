@@ -54,10 +54,10 @@ Ubuntu et sous WSL, installer d'abord les outils dont SDKMAN a besoin :
 `sudo apt update && sudo apt install -y curl zip unzip git`.
 
 1. **Docker** : Docker Desktop sur Mac et sous Windows (intégration WSL 2 activée). Sous Linux, Docker Engine avec le
-   plugin `compose` (pour Ubuntu : <https://docs.docker.com/engine/install/ubuntu/>), puis son utilisateur ajouté au
-   groupe `docker` (<https://docs.docker.com/engine/install/linux-postinstall/>), puis se déconnecter et se
-   reconnecter pour que ce groupe compte. `docker run --rm hello-world` vérifie l'installation. La mémoire à
-   prévoir est donnée plus bas.
+   plugin `compose` (pour Ubuntu : <https://docs.docker.com/engine/install/ubuntu/>). Ajouter ensuite son utilisateur
+   au groupe `docker` (<https://docs.docker.com/engine/install/linux-postinstall/>), puis se déconnecter et se
+   reconnecter pour que ce changement soit pris en compte. `docker run --rm hello-world` vérifie l'installation. La
+   mémoire à prévoir est donnée plus bas.
 2. **SDKMAN**, pour Java et sbt (sur Mac, d'abord `brew install bash`), puis sbt dans la version du projet :
    ```bash
    curl -s "https://get.sdkman.io" | bash      # puis ouvrir un nouveau terminal

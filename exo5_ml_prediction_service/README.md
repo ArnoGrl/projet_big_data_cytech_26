@@ -68,8 +68,8 @@ périmètre). Les 4,1 millions de courses du mois de test sont toutes évaluées
 | `VendorID`, `RatecodeID`, `payment_type` | catégories du contrat de la TLC | forfait JFK, Newark ; pourboire presque toujours absent pour les espèces |
 
 **Exclues, pour éviter la fuite de la réponse** : toutes les composantes du prix (`fare_amount`, `extra`, `mta_tax`,
-`tip_amount`, `tolls_amount`, les suppléments et les taxes), l'heure de dépose et la durée. Leur somme *est* le prix :
-un modèle qui les verrait recopierait la réponse au lieu de la prédire. Un test le vérifie
+`tip_amount`, `tolls_amount`, les suppléments et les taxes), l'heure de dépose et la durée. La somme des composantes
+donne le prix : un modèle qui les verrait recopierait la réponse au lieu de la prédire. Un test le vérifie
 (`test_no_price_component_is_a_feature`).
 
 Deux variables demandent une précaution :

@@ -1,6 +1,7 @@
 # Ex 4 : tableau de bord (Streamlit, connecté au Data Warehouse PostgreSQL)
 
-Si utilisation de python, projet sous UV obligatoire : c'est le cas (Python 3.12, `pyproject.toml`, `uv.lock`).
+Consigne du template : « Si utilisation de python, projet sous UV obligatoire ». C'est le cas (Python 3.12,
+`pyproject.toml`, `uv.lock`).
 
 Le tableau de bord lit directement le Data Warehouse PostgreSQL de l'Ex 3, comme l'exige le sujet (Projet p. 3).
 Il interroge les **vues matérialisées** (agrégats recalculés par l'Ex 2 à la fin de chaque exécution) et les
