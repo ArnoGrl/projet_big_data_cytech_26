@@ -51,8 +51,8 @@ flocon est le seul choix compatible avec les trois phrases. Il est aussi naturel
 - `NOT NULL` partout où le contrat impose une valeur. Les colonnes que les courses Flex Fare laissent vides
   (`passenger_count`, `congestion_surcharge`, `airport_fee`, `store_and_forward`) acceptent null. Un `RatecodeID`
   absent est chargé avec le code 99 du dictionnaire (« Null/unknown ») ;
-- `CHECK` : les mêmes bornes que la validation de l'Ex 2 (montants de 0 à 1 000 $, distance de 0 à 100 miles, durée
-  de 1 s à 6 h, passagers de 0 à 9, format de `request_source`…). C'est un dernier garde-fou.
+- `CHECK`, en dernier garde-fou : les mêmes bornes que la validation de l'Ex 2 (montants de 0 à 1 000 $, distance de
+  0 à 100 miles, durée de 1 s à 6 h, passagers de 0 à 9, format de `request_source`…).
 
 ## Choix techniques
 

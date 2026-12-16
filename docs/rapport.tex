@@ -283,7 +283,7 @@ partitionné par année et par mois : c'est là que l'Ex 5 prend ses données.
 
 Novembre 2025 sort du lot : 395\,887 courses y ont un montant négatif, contre 14\,386 à 49\,035 les autres mois. Il
 s'agit surtout de \code{fare_amount} (395\,093 courses en novembre 2025, contre 15\,804 en octobre 2026). Les données
-ne disent pas pourquoi ; nous constatons l'écart sans l'expliquer.
+ne disent pas pourquoi.
 
 \subsection{Branche 2 : chargement dans le Data Warehouse}
 
@@ -355,7 +355,7 @@ Trois choix comptent pour les performances :
     \item la table de faits est partitionnée par mois, si bien qu'un rechargement vide sa partition instantanément ;
     \item les clés étrangères des faits n'ont pas d'index : les analyses lisent des mois entiers, et chaque index
           coûterait environ 0,3 Go pour l'année (28 Mio mesurés sur octobre 2026) ;
-    \item trois vues matérialisées résument les faits (par jour, par heure, par zone et par mois). Elles font de
+    \item trois vues matérialisées résument les faits (par jour ; par heure ; par zone et par mois). Elles font de
           2\,000 à 18\,000 lignes selon la vue, au lieu de 45 millions, et l'Ex 2 les recalcule une fois, à la fin
           de chaque exécution (12 s pour l'année).
 \end{itemize}

@@ -1,8 +1,8 @@
 # Ex 1 : collecte des données (Scala)
 
-Télécharge les fichiers Parquet mensuels des taxis jaunes (site de la TLC) et les range dans le Data Lake : le bucket
-`nyc-datalake` de RustFS, sous le préfixe `nyc_raw/`. Le bucket est créé s'il n'existe pas. À la fin, Spark relit
-chaque fichier depuis RustFS (nombre de lignes et schéma).
+Ce programme télécharge les fichiers Parquet mensuels des taxis jaunes (site de la TLC) et les range dans le
+Data Lake : le bucket `nyc-datalake` de RustFS, sous le préfixe `nyc_raw/`. Le bucket est créé s'il n'existe pas.
+À la fin, Spark relit chaque fichier depuis RustFS (nombre de lignes et schéma).
 
 | Mode | Étape du sujet (Projet p. 2) | Ce qui se passe |
 |---|---|---|
