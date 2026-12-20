@@ -77,8 +77,8 @@ class FakeHook:
 
     parameters = None
 
-    def __init__(self, postgres_conn_id):
-        assert postgres_conn_id == "nyc_dw"
+    def __init__(self, connection):
+        assert connection.conn_id == "nyc_dw"
 
     def get_records(self, sql, parameters):
         FakeHook.parameters = parameters
@@ -103,6 +103,10 @@ class FakeDagRun:
 
 
 def run_bilan(monkeypatch, pushed):
+    for name in ("POSTGRES_HOST", "POSTGRES_DB", "POSTGRES_USER",
+                 "POSTGRES_PASSWORD"):
+        monkeypatch.setenv(name, "x")
+    monkeypatch.setenv("POSTGRES_PORT", "5432")
     monkeypatch.setattr(module, "PostgresHook", FakeHook)
     callable_ = module.dag.get_task("bilan").python_callable
     loads = callable_(ti=FakeTaskInstance(pushed), dag_run=FakeDagRun())

@@ -134,8 +134,6 @@ services:
       - AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS=True
       - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////opt/airflow/state/airflow.db
       - AIRFLOW__LOGGING__BASE_LOG_FOLDER=/opt/airflow/state/logs
-      # Connexion « nyc_dw » au Data Warehouse, utilisée par la tâche bilan
-      - AIRFLOW_CONN_NYC_DW=postgresql://${POSTGRES_USER:-nyc}:${POSTGRES_PASSWORD:-nyc}@postgres:5432/${POSTGRES_DB:-nyc_dw}
       # Variables lues par les jobs des Ex 1 et 2 (voir .env.example). Dans le réseau Docker, les hôtes sont rustfs et
       # postgres.
       - S3_ENDPOINT=http://rustfs:9000

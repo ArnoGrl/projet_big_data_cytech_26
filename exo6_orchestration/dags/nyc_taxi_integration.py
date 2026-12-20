@@ -16,14 +16,38 @@ Spark sont compilés dans l'image (``exo6_orchestration/Dockerfile``) et
 tournent avec Java 17, Spark en ``local[*]`` dans le conteneur.
 """
 import logging
+import os
 from datetime import datetime, timedelta
 
 import pendulum
 from airflow.providers.postgres.hooks.postgres import PostgresHook
 from airflow.providers.standard.operators.bash import BashOperator
-from airflow.sdk import DAG, Param, task
+from airflow.sdk import DAG, Connection, Param, task
 
 log = logging.getLogger(__name__)
+
+
+def dw_connection():
+    """Connexion au Data Warehouse, lue dans les variables POSTGRES_*.
+
+    docker-compose.yml fournit ces variables au conteneur, ce qui évite
+    d'écrire le mot de passe dans une URL de connexion.
+
+    Returns
+    -------
+    Connection
+        La connexion ``nyc_dw`` vers PostgreSQL.
+    """
+    return Connection(
+        conn_id="nyc_dw",
+        conn_type="postgres",
+        host=os.environ["POSTGRES_HOST"],
+        port=int(os.environ["POSTGRES_PORT"]),
+        schema=os.environ["POSTGRES_DB"],
+        login=os.environ["POSTGRES_USER"],
+        password=os.environ["POSTGRES_PASSWORD"],
+    )
+
 
 # Un mois AAAA-MM, une plage AAAA-MM:AAAA-MM, ou rien. Le motif interdit tout
 # autre caractère, car la valeur part dans une commande shell.
@@ -167,7 +191,7 @@ with DAG(
         """
         start = load_window_start(ti.xcom_pull(task_ids="ex2_ingestion"),
                                   dag_run.start_date)
-        hook = PostgresHook(postgres_conn_id="nyc_dw")
+        hook = PostgresHook(connection=dw_connection())
         rows = hook.get_records(BILAN_SQL, parameters=(start,))
         return summarize(rows)
 
